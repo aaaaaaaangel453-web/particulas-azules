@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rosa en Python</title>
+<style>
+  body{margin:0;background:#000;overflow:hidden}
+  canvas{display:block;margin:auto}
+</style>
+</head>
+<body>
+<canvas id="c" width="1000" height="800"></canvas>
+<script>
+const ctx=document.getElementById('c').getContext('2d');
+const W=1000,H=800,CX=500,CY=265;
+const WORDS=["love","bloom()","import love","dream()","grow()","while True:","hope","life","beautiful","create()"];
+const SYM=["*","+",".","♥"];
+const COLORS=["#e11937","#ff3c96","#ffaad0","#ffcd64","#1ec878"];
+let P=[],start=performance.now();
+
+function rnd(a,b){return a+Math.random()*(b-a)}
+function pick(a){return a[Math.floor(Math.random()*a.length)]}
+function smooth(x){x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)}
+
+// tallo
+for(let i=0;i<330;i++){
+  let h=i/330;
+  P.push({x:CX+34*Math.sin(Math.PI*h)+rnd(-6,6),y:715+(CY+20-715)*h,
+    sx:rnd(350,650),sy:rnd(810,880),t:0.8+4*h,txt:pick(["|","(",")","*","+"]),
+    col:COLORS[4],size:rnd(8,13),ang:90});
+}
+// hojas
+[[-1,0.20],[1,0.30],[-1,0.43],[1,0.52]].forEach(([side,h])=>{
+  let bx=CX+34*Math.sin(Math.PI*h),by=715+(CY+20-715)*h;
+  for(let i=0;i<110;i++){
+    let u=Math.random(),v=rnd(-1,1);
+    let w=55*Math.sin(Math.PI*u);
+    P.push({x:bx+side*u*165,y:by-u*55+v*w*0.45,
+      sx:rnd(0,W),sy:rnd(0,H),t:3.5+4.5*Math.random(),
+      txt:pick(SYM),col:COLORS[4],size:rnd(9,15),ang:side*-20});
+  }
+});
+// petalos: capas cerrada -> abierta
+const layers=[
+ {n:5,len:175,col:0,t:6.5},{n:5,len:150,col:1,t:8},
+ {n:4,len:122,col:1,t:9.5},{n:4,len:95,col:2,t:11},
+ {n:3,len:70,col:2,t:12.5}
+];
+layers.forEach((L,li)=>{
+  for(let i=0;i<L.n;i++){
+    let phi=li*0.6+2*Math.PI*i/L.n;
+    for(let j=0;j<130;j++){
+      let u=Math.random(),v=rnd(-1,1);
+      let w=58*(1-li*0.13)*Math.sin(Math.PI*Math.pow(u,0.7));
+      P.push({petal:true,phi,u,v,len:L.len,li,
+        sx:rnd(0,W),sy:rnd(0,H),t:L.t+rnd(0,4),
+        txt:Math.random()<0.35?pick(WORDS):pick(SYM),
+        col:COLORS[L.col],size:rnd(8,17-li),ang:0});
+    }
+  }
+});
+// centro
+for(let i=0;i<100;i++){
+  let a=i*2.399,r=42*Math.sqrt(i/100);
+  P.push({x:CX+r*Math.cos(a),y:CY-35+r*Math.sin(a)*0.55,
+    sx:rnd(0,W),sy:rnd(0,H),t:13+rnd(0,3),txt:pick(SYM),
+    col:Math.random()<0.7?COLORS[3]:COLORS[2],size:rnd(9,15),ang:0});
+}
+
+function petalPos(p,T){
+  let open=smooth((T-16.5-p.li*1.5)/7);
+  let tilt=0.45+0.4*open;
+  let a0=0.7-0.35*p.li+open*(0.6-0.08*p.li);
+  let curl=-1.3+0.18*p.li+open*(1.8-0.18*p.li);
+  let a=a0+curl*p.u;
+  let R=(p.len/Math.max(Math.abs(curl),0.2))*(Math.cos(a0)-Math.cos(a))*Math.sign(curl||1);
+  R=Math.abs(R)*0.75+18;
+  let z=(p.len/Math.max(Math.abs(curl),0.2))*(Math.sin(a)-Math.sin(a0))*Math.sign(curl||1);
+  let ang=p.phi+p.v*0.55*(1-p.u*0.4);
+  let X=R*Math.cos(ang),Y=R*Math.sin(ang);
+  return [CX+X, CY-(z*Math.cos(tilt)-Y*Math.sin(tilt))*0.9, Y];
+}
+
+function draw(now){
+  let T=(now-start)/1000;
+  ctx.fillStyle="#000";ctx.fillRect(0,0,W,H);
+  ctx.textAlign="center";ctx.textBaseline="middle";
+
+  let items=P.map(p=>{
+    let pos=p.petal?petalPos(p,T):[p.x,p.y,0];
+    let e=smooth((T-p.t)/2.2);
+    return {p,x:p.sx+(pos[0]-p.sx)*e,y:p.sy+(pos[1]-p.sy)*e,
+            depth:pos[2],alpha:Math.max(0,Math.min(1,(T-p.t+1.1)/0.9))};
+  }).sort((a,b)=>a.depth-b.depth);
+
+  for(let it of items){
+    if(it.alpha<=0)continue;
+    ctx.save();
+    ctx.translate(it.x,it.y);
+    ctx.rotate((it.p.ang||0)*Math.PI/180);
+    ctx.globalAlpha=it.alpha*(0.55+0.45*Math.sin(T*2+it.x));
+    ctx.fillStyle=it.p.col;
+    ctx.font=it.p.size+"px monospace";
+    ctx.shadowColor=it.p.col;ctx.shadowBlur=8;
+    ctx.fillText(it.p.txt,0,0);
+    ctx.restore();
+  }
+
+  let a=smooth((T-30)/3);
+  if(a>0){
+    ctx.globalAlpha=a;ctx.fillStyle="#ffccdc";
+    ctx.font="italic 27px Georgia,serif";ctx.shadowBlur=0;
+    ctx.fillText("Hay cosas que también se pueden programar con el corazón.",500,752);
+  }
+  requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+document.body.onclick=()=>start=performance.now();
+</script>
+</body>
+</html>
