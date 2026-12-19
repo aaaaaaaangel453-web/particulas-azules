@@ -55,7 +55,7 @@ function dibujar(t){
     a.addColorStop(.75,'rgba(255,170,60,'+amanecer+')');
     a.addColorStop(1,'rgba(255,200,90,'+amanecer+')');
     ctx.fillStyle=a;ctx.fillRect(0,0,W,H);
-    let solY=H*.74-amanecer*H*.30;
+    let solY=H*.78-amanecer*H*.14;
     ctx.fillStyle='#fff3b0';ctx.shadowColor='#ffb703';ctx.shadowBlur=70;
     ctx.beginPath();ctx.arc(W*.5,solY,42,0,7);ctx.fill();ctx.shadowBlur=0;
   }
